@@ -1,11 +1,20 @@
 package com.jpcottin.weatherglance
 
+import android.app.Activity
+import android.app.Instrumentation
 import android.content.Context
 import android.content.Intent
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.test.core.app.ActivityScenario
+import androidx.test.espresso.intent.Intents
+import androidx.test.espresso.intent.Intents.intended
+import androidx.test.espresso.intent.Intents.intending
+import androidx.test.espresso.intent.matcher.IntentMatchers.hasAction
+import androidx.test.espresso.intent.matcher.IntentMatchers.hasExtra
+import androidx.test.espresso.intent.matcher.IntentMatchers.hasExtraWithKey
+import androidx.test.espresso.intent.matcher.IntentMatchers.hasType
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.SdkSuppress
 import androidx.test.platform.app.InstrumentationRegistry
@@ -14,10 +23,11 @@ import android.os.Build
 import org.junit.After
 import org.junit.Assume
 import org.junit.Before
-import org.junit.Ignore
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.hamcrest.Matchers.allOf
+import org.hamcrest.Matchers.`is`
 
 @RunWith(AndroidJUnit4::class)
 @SdkSuppress(maxSdkVersion = 36)
@@ -258,15 +268,32 @@ class MainActivityUITest {
     }
 
     @Test
-    @Ignore("Flaky: dismissing the system share sheet does not reliably return focus to the app")
-    fun testShareButtonOpensChooserAndEscapes() {
+    fun testShareButtonSendsTheSnapshotThroughTheChooser() {
         waitForDataToLoad()
-        composeTestRule.onNodeWithContentDescription("Share").safeAssertIsDisplayed().safeClick()
-        device.waitForIdle(2000)
-        device.pressBack()
-        // Wait for MainActivity's compose hierarchy to be re-established before asserting
-        waitForDataToLoad()
-        composeTestRule.onNodeWithContentDescription("Share").safeAssertIsDisplayed()
+        // The system share sheet is another app's window: pressing Back out of it did not
+        // reliably hand focus back. Stub the chooser instead, so the test never leaves the
+        // app, and check the intent the button sends.
+        Intents.init()
+        try {
+            intending(hasAction(Intent.ACTION_CHOOSER))
+                .respondWith(Instrumentation.ActivityResult(Activity.RESULT_OK, null))
+            composeTestRule.onNodeWithContentDescription("Share").safeAssertIsDisplayed().safeClick()
+            composeTestRule.waitUntil(10000) {
+                Intents.getIntents().any { it.action == Intent.ACTION_CHOOSER }
+            }
+            intended(
+                allOf(
+                    hasAction(Intent.ACTION_CHOOSER),
+                    hasExtra(
+                        `is`(Intent.EXTRA_INTENT),
+                        allOf(hasAction(Intent.ACTION_SEND), hasType("image/png"), hasExtraWithKey(Intent.EXTRA_STREAM))
+                    )
+                )
+            )
+            composeTestRule.onNodeWithContentDescription("Share").safeAssertIsDisplayed()
+        } finally {
+            Intents.release()
+        }
     }
 
     @Test
