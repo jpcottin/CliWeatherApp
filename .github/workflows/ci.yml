@@ -24,10 +24,10 @@ jobs:
       run: chmod +x gradlew
 
     - name: Run Lint
-      run: ./gradlew lintDebug
+      run: bash .github/scripts/gradle-retry.sh lintDebug
 
     - name: Run Unit Tests
-      run: ./gradlew testDebugUnitTest
+      run: bash .github/scripts/gradle-retry.sh testDebugUnitTest
 
     - name: Upload unit test report on failure
       if: failure()
@@ -37,7 +37,7 @@ jobs:
         path: app/build/reports/tests/testDebugUnitTest/
 
     - name: Validate Compose Preview Screenshots
-      run: ./gradlew :app:validateDebugScreenshotTest
+      run: bash .github/scripts/gradle-retry.sh :app:validateDebugScreenshotTest
 
     - name: Upload screenshot test report on failure
       if: failure()
@@ -47,7 +47,7 @@ jobs:
         path: app/build/reports/screenshotTest/preview/debug/
 
     - name: Build Debug APK
-      run: ./gradlew assembleDebug
+      run: bash .github/scripts/gradle-retry.sh assembleDebug
 
   instrumented-tests:
     name: Instrumented Tests (API ${{ matrix.api-level }}${{ matrix.suffix && format(' {0}', matrix.suffix) || '' }} emulator)
@@ -144,6 +144,13 @@ jobs:
 
     - name: Grant execute permission for gradlew
       run: chmod +x gradlew
+
+    # The APKs are built before the emulator boots: a dependency download that
+    # fails (Maven Central answering 429, a plugin the Gradle portal fails to
+    # serve) is retried by gradle-retry.sh instead of failing the leg after the
+    # boot; the test run on the emulator then finds everything up to date.
+    - name: Build the app and test APKs
+      run: bash .github/scripts/gradle-retry.sh :app:assembleDebug :app:assembleDebugAndroidTest
 
     # The Android emulator needs hardware acceleration (KVM) to run an x86_64
     # system image at a usable speed. KVM is available on the Linux runners but
