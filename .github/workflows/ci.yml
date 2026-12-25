@@ -169,9 +169,11 @@ jobs:
     # The APKs are built before the emulator boots: a dependency download that
     # fails (Maven Central answering 429, a plugin the Gradle portal fails to
     # serve) is retried by gradle-retry.sh instead of failing the leg after the
-    # boot; the test run on the emulator then finds everything up to date.
+    # boot; the test run on the emulator then finds everything up to date. The
+    # Unified Test Platform that connectedDebugAndroidTest loads is resolved
+    # here too (resolveTestPlatformDependencies).
     - name: Build the app and test APKs
-      run: bash .github/scripts/gradle-retry.sh :app:assembleDebug :app:assembleDebugAndroidTest
+      run: bash .github/scripts/gradle-retry.sh :app:assembleDebug :app:assembleDebugAndroidTest :app:resolveTestPlatformDependencies
 
     # The Android emulator needs hardware acceleration (KVM) to run an x86_64
     # system image at a usable speed. KVM is available on the Linux runners but
