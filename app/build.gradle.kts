@@ -111,3 +111,22 @@ dependencies {
     screenshotTestImplementation(libs.androidx.ui.tooling)
     screenshotTestImplementation(libs.screenshot.validation.api)
 }
+
+// connectedDebugAndroidTest resolves the Unified Test Platform (its device
+// provider, the test plugin host and their runtime libraries) when the task
+// starts, which is after the emulator has booted, so a Maven Central 429 at that
+// point fails the leg with no retry. CI runs this task with the APK build
+// instead, where gradle-retry.sh retries a failed download before the boot.
+// AGP spreads the platform over several configurations, some internal, so take
+// every one whose name says it belongs to the test platform.
+tasks.register("resolveTestPlatformDependencies") {
+    description = "Downloads the Unified Test Platform dependencies of the instrumented tests."
+    val testPlatform = configurations.matching {
+        it.isCanBeResolved && it.name.contains("unified-test-platform")
+    }
+    doLast {
+        testPlatform.forEach {
+            logger.lifecycle("${it.name}: ${it.resolve().size} files")
+        }
+    }
+}
